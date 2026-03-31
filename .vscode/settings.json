@@ -1,0 +1,21 @@
+{
+    "java.compile.nullAnalysis.mode": "automatic",
+    "sqltools.connections": [
+        {
+            "mysqlOptions": {
+                "authProtocol": "default",
+                "enableSsl": "Disabled"
+            },
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "localhost",
+            "port": 3306,
+            "driver": "MySQL",
+            "name": "Zxyang",
+            "database": "comment_decision_support",
+            "username": "root",
+            "password": "123456"
+        }
+    ],
+    "java.debug.settings.onBuildFailureProceed": true
+}

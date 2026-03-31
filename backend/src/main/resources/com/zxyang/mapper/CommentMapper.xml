@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zxyang.mapper.CommentMapper">
+
+    <select id="list"
+            parameterType="com.zxyang.pojo.CommentQueryParam"
+            resultType="com.zxyang.pojo.Comment">
+        select
+            id,
+            user_id as userId,
+            content,
+            emotion_label as emotionLabel,
+            product_label as productLabel,
+            service_label as serviceLabel,
+            like_count as likeCount,
+            publish_time as publishTime
+        from comment
+        <where>
+            1 = 1
+            <if test="userId != null">
+                and user_id = #{userId}
+            </if>
+            <if test="emotionLabel != null">
+                and emotion_label = #{emotionLabel}
+            </if>
+            <if test="productLabel != null">
+                and product_label = #{productLabel}
+            </if>
+            <if test="serviceLabel != null">
+                and service_label = #{serviceLabel}
+            </if>
+            <if test="content != null and content != ''">
+                and content like concat('%', #{content}, '%')
+            </if>
+            <if test="likeCountMin != null">
+                and like_count &gt;= #{likeCountMin}
+            </if>
+            <if test="likeCountMax != null">
+                and like_count &lt;= #{likeCountMax}
+            </if>
+            <if test="publishDateStart != null and publishDateStart != ''">
+                and publish_time &gt;= #{publishDateStart}
+            </if>
+            <if test="publishDateEnd != null and publishDateEnd != ''">
+                and publish_time &lt;= #{publishDateEnd}
+            </if>
+        </where>
+        <choose>
+            <when test="sortMode == 'product'">
+                order by product_label desc, publish_time desc
+            </when>
+            <when test="sortMode == 'service'">
+                order by service_label desc, publish_time desc
+            </when>
+            <when test="sortMode == 'emotion'">
+                order by emotion_label desc, publish_time desc
+            </when>
+            <when test="sortMode == 'likes'">
+                order by like_count desc, publish_time desc
+            </when>
+            <when test="sortMode == 'time'">
+                order by publish_time desc
+            </when>
+            <otherwise>
+                order by publish_time desc, like_count desc
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="getMaxLikeCount" resultType="java.lang.Integer">
+        select ifnull(max(like_count), 0) from comment
+        <where>
+            <if test="userId != null">
+                user_id = #{userId}
+            </if>
+        </where>
+    </select>
+
+    <insert id="insert" parameterType="com.zxyang.pojo.Comment">
+        insert into comment (
+            user_id,
+            content,
+            emotion_label,
+            product_label,
+            service_label,
+            like_count,
+            publish_time
+        ) values (
+            #{userId},
+            #{content},
+            #{emotionLabel},
+            #{productLabel},
+            #{serviceLabel},
+            #{likeCount},
+            #{publishTime}
+        )
+    </insert>
+
+    <insert id="insertBatch" parameterType="java.util.List">
+        insert into comment (
+            user_id,
+            content,
+            emotion_label,
+            product_label,
+            service_label,
+            like_count,
+            publish_time
+        ) values
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.userId},
+                #{item.content},
+                #{item.emotionLabel},
+                #{item.productLabel},
+                #{item.serviceLabel},
+                #{item.likeCount},
+                #{item.publishTime}
+            )
+        </foreach>
+    </insert>
+
+    <delete id="deleteBatch">
+        delete from comment
+        where user_id = #{userId}
+          and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

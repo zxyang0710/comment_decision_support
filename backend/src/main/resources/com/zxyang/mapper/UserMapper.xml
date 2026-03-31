@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zxyang.mapper.UserMapper">
+
+    <select id="getByUsername"
+            parameterType="string"
+            resultType="com.zxyang.pojo.User">
+        select
+            id,
+            username,
+            password,
+            avatar,
+            gender,
+            register_time as registerTime
+        from user
+        where username = #{username}
+        limit 1
+    </select>
+
+    <select id="getById"
+            parameterType="int"
+            resultType="com.zxyang.pojo.User">
+        select
+            id,
+            username,
+            password,
+            avatar,
+            gender,
+            register_time as registerTime
+        from user
+        where id = #{id}
+        limit 1
+    </select>
+
+    <update id="update" parameterType="com.zxyang.pojo.User">
+        update user
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="password != null">password = #{password},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="gender != null">gender = #{gender},</if>
+        </set>
+        where id = #{id}
+    </update>
+
+</mapper>
