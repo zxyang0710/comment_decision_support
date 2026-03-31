@@ -1,3 +1,10 @@
 **/target/
 **/node_modules/
-BertModel/
+
+# include BertModel code, but exclude heavy artifacts
+BertModel/model/**/*.bin
+BertModel/model/**/*.h5
+BertModel/model/**/*.msgpack
+BertModel/saved_model/**/*.pt
+BertModel/**/__pycache__/
+BertModel/**/*.ipynb_checkpoints
