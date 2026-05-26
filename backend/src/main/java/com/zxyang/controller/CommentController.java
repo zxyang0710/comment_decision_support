@@ -1,14 +1,29 @@
 package com.zxyang.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-
-import com.zxyang.pojo.*;
+import com.zxyang.pojo.Comment;
+import com.zxyang.pojo.CommentBatchUploadDTO;
+import com.zxyang.pojo.CommentFeedbackQueryParam;
+import com.zxyang.pojo.CommentFeedbackRequest;
+import com.zxyang.pojo.CommentQueryParam;
+import com.zxyang.pojo.CommentStats;
+import com.zxyang.pojo.KeywordStat;
+import com.zxyang.pojo.PageResult;
+import com.zxyang.pojo.PredictRequest;
+import com.zxyang.pojo.PredictResponse;
+import com.zxyang.pojo.Result;
 import com.zxyang.service.CommentService;
 import com.zxyang.utils.PredictClient;
-
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +41,12 @@ public class CommentController {
     @Autowired
     private com.zxyang.mapper.CommentMapper commentMapper;
 
+    @Autowired
+    private com.zxyang.mapper.ModelRefreshTaskMapper modelRefreshTaskMapper;
+
+    @Autowired
+    private com.zxyang.mapper.CommentKeywordMapper commentKeywordMapper;
+
     @GetMapping("/list")
     public Result list(CommentQueryParam param) {
         PageResult<Comment> pageResult = commentService.page(param);
@@ -38,70 +59,144 @@ public class CommentController {
         return Result.success(pageResult);
     }
 
-    /**
-     * 批量删除
-     */
+    @GetMapping("/stats")
+    public Result stats(@RequestParam("userId") Integer userId) {
+        if (userId == null) {
+            return Result.error("userId cannot be null");
+        }
+        CommentStats stats = commentMapper.statsByUserId(userId);
+        if (stats == null) {
+            stats = new CommentStats();
+            stats.setTotalCount(0L);
+            stats.setPositiveCount(0L);
+            stats.setNeutralCount(0L);
+            stats.setNegativeCount(0L);
+            stats.setProductSuggestCount(0L);
+            stats.setServiceSuggestCount(0L);
+        }
+        String latestLearnedTime = commentMapper.findLatestLearnedTime();
+        if (latestLearnedTime != null && !latestLearnedTime.isBlank()) {
+            stats.setLastModelRefreshTime(latestLearnedTime);
+        }
+        return Result.success(stats);
+    }
+
+    @GetMapping("/account-advice")
+    public Result accountAdvice(@RequestParam("userId") Integer userId,
+                                @RequestParam(value = "topK", required = false) Integer topK,
+                                @RequestParam(value = "forceRefresh", required = false, defaultValue = "false") Boolean forceRefresh) {
+        if (userId == null) {
+            return Result.error("userId cannot be null");
+        }
+        return Result.success(commentService.accountAdvice(userId, topK, Boolean.TRUE.equals(forceRefresh)));
+    }
+
     @DeleteMapping("/batch")
     public Result deleteBatch(@RequestParam("userId") Integer userId, @RequestParam("ids") List<Integer> ids) {
-        log.info("批量删除评论: userId={}, ids={}", userId, ids);
+        log.info("Batch delete comments: userId={}, ids={}", userId, ids);
         if (userId == null || ids == null || ids.isEmpty()) {
-            return Result.error("参数非法");
+            return Result.error("invalid params");
         }
         commentMapper.deleteBatch(userId, ids);
-        return Result.success("删除成功");
+        try {
+            commentMapper.deleteAdviceCacheByUserId(userId);
+        } catch (Exception ex) {
+            log.warn("delete advice cache failed in batch delete. userId={}, err={}", userId, ex.getMessage());
+        }
+        return Result.success("deleted");
     }
 
-    /**
-     * 单条文本预测
-     */
     @PostMapping("/predict")
     public Result predict(@RequestBody PredictRequest request) {
-        log.info("单条评论预测: {}", request.getContent());
-        Map<String, Integer> predictions = predictClient.predict(request.getContent());
-        if (predictions == null) {
-            return Result.error("模型服务调用失败");
+        log.info("Single comment predict request: {}", request.getContent());
+        PredictResponse prediction = predictClient.predictWithKeywords(request.getContent());
+        if (prediction == null) {
+            return Result.error("Prediction service call failed");
         }
-        return Result.success(new PredictResponse(
-                predictions.get("emotionLabel"),
-                predictions.get("productLabel"),
-                predictions.get("serviceLabel")));
+        return Result.success(prediction);
     }
 
-    /**
-     * 文件预测预览（不入库）
-     */
     @PostMapping("/predict/file")
     public Result predictFile(@RequestParam("file") MultipartFile file, @RequestParam("userId") Integer userId) {
-        log.info("文件预测预览: {}, userId={}", file.getOriginalFilename(), userId);
+        log.info("Predict file preview: {}, userId={}", file.getOriginalFilename(), userId);
         try {
             List<Comment> list = commentService.predictFile(file, userId);
             return Result.success(list);
         } catch (Exception e) {
-            log.error("预测预览失败", e);
-            return Result.error("文件解析失败: " + e.getMessage());
+            log.error("Predict preview failed", e);
+            return Result.error("file parse failed: " + e.getMessage());
         }
     }
 
-    /**
-     * 单条提交入库（带预测结果）
-     */
     @PostMapping("/upload/single")
     public Result uploadSingle(@RequestBody Comment comment) {
-        log.info("单条评论入库: {}", comment);
+        log.info("Upload single comment: {}", comment);
         commentService.create(comment);
-        return Result.success("上传成功");
+        return Result.success("uploaded");
     }
 
-    /**
-     * 批量提交入库（预览确认后）
-     */
     @PostMapping("/upload/batch")
     public Result uploadBatch(@RequestBody CommentBatchUploadDTO batchDTO) {
-        log.info("批量评论入库: userId={}, count={}", batchDTO.getUserId(), batchDTO.getRows().size());
         if (batchDTO.getUserId() == null) {
-            return Result.error("userId 不能为空");
+            return Result.error("userId cannot be null");
         }
         commentService.insertBatch(batchDTO.getRows());
-        return Result.success("成功导入 " + batchDTO.getRows().size() + " 条评论");
+        return Result.success("imported " + batchDTO.getRows().size() + " rows");
+    }
+
+    @PostMapping("/feedback")
+    public Result submitFeedback(@RequestParam("userId") Integer userId,
+                                 @RequestBody CommentFeedbackRequest request) {
+        if (userId == null) {
+            return Result.error("userId cannot be null");
+        }
+        return Result.success(commentService.submitFeedback(userId, request));
+    }
+
+    @GetMapping("/feedback/list")
+    public Result listFeedback(@RequestParam("userId") Integer userId, CommentFeedbackQueryParam param) {
+        if (userId == null) {
+            return Result.error("userId cannot be null");
+        }
+        return Result.success(commentService.listFeedback(userId, param));
+    }
+
+    @PostMapping("/feedback/triggerLearn")
+    public Result triggerFeedbackLearn(@RequestParam("userId") Integer userId,
+                                       @RequestBody(required = false) Map<String, Object> body) {
+        if (userId == null) {
+            return Result.error("userId cannot be null");
+        }
+        boolean force = body != null && Boolean.TRUE.equals(body.get("force"));
+        return Result.success(commentService.triggerFeedbackLearn(userId, force));
+    }
+
+    @PostMapping("/keywords/backfill")
+    public Result backfillKeywords(@RequestParam(value = "userId", required = false) Integer userId,
+                                   @RequestParam(value = "batchSize", required = false) Integer batchSize) {
+        return Result.success(commentService.backfillKeywords(userId, batchSize));
+    }
+
+    @PostMapping("/keywords/rebuildTable")
+    public Result rebuildKeywordTable(@RequestParam(value = "userId", required = false) Integer userId,
+                                      @RequestParam(value = "limit", required = false) Integer limit) {
+        return Result.success(commentService.rebuildKeywordTable(userId, limit));
+    }
+
+    @GetMapping("/keywords/top")
+    public Result topKeywords(@RequestParam(value = "userId", required = false) Integer userId,
+                              @RequestParam(value = "type", required = false) String type,
+                              @RequestParam(value = "limit", required = false) Integer limit) {
+        int normalizedLimit = (limit == null || limit <= 0) ? 20 : Math.min(limit, 200);
+        String normalizedType = type == null ? null : type.trim().toUpperCase();
+        if (normalizedType != null && !normalizedType.isEmpty()
+                && !"PRODUCT".equals(normalizedType) && !"SERVICE".equals(normalizedType) && !"ALL".equals(normalizedType)) {
+            return Result.error("type must be PRODUCT / SERVICE / ALL");
+        }
+        if ("ALL".equals(normalizedType)) {
+            normalizedType = null;
+        }
+        List<KeywordStat> rows = commentKeywordMapper.topKeywords(userId, normalizedType, normalizedLimit);
+        return Result.success(rows);
     }
 }

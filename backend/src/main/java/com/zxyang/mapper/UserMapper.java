@@ -1,30 +1,41 @@
 package com.zxyang.mapper;
 
+import java.time.LocalDateTime;
+
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import com.zxyang.pojo.User;
 
 /**
- * 用户表操作
+ * User mapper.
  */
 @Mapper
 public interface UserMapper {
 
     /**
-     * 根据用户名查询用户
-     *
-     * @param username 用户名
-     * @return 用户信息，查不到时返回 null
+     * Find user by username.
      */
     User getByUsername(String username);
 
     /**
-     * 根据ID查询用户
+     * Find user by id.
      */
     User getById(Integer id);
 
     /**
-     * 更新用户信息
+     * Insert a new user.
+     */
+    void insert(User user);
+
+    /**
+     * Update user info.
      */
     void update(User user);
+
+    /**
+     * Update the user's last model refresh timestamp.
+     */
+    void updateLastModelRefreshTime(@Param("userId") Integer userId,
+                                    @Param("refreshTime") LocalDateTime refreshTime);
 }

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zxyang.mapper.ModelRefreshTaskMapper">
+
+    <insert id="insert" parameterType="com.zxyang.pojo.ModelRefreshTask"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into model_refresh_task (
+            user_id,
+            batch_id,
+            trigger_source,
+            refresh_mode,
+            status,
+            total_comments,
+            success_count,
+            fail_reason,
+            create_time,
+            start_time,
+            finish_time
+        ) values (
+            #{userId},
+            #{batchId},
+            #{triggerSource},
+            #{refreshMode},
+            #{status},
+            #{totalComments},
+            #{successCount},
+            #{failReason},
+            now(),
+            #{startTime},
+            #{finishTime}
+        )
+    </insert>
+
+    <update id="markRunning">
+        update model_refresh_task
+        set status = 'RUNNING',
+            start_time = #{startTime},
+            fail_reason = null
+        where id = #{id}
+    </update>
+
+    <update id="markSuccess">
+        update model_refresh_task
+        set status = 'SUCCESS',
+            total_comments = #{totalComments},
+            success_count = #{successCount},
+            fail_reason = null,
+            finish_time = #{finishTime}
+        where id = #{id}
+    </update>
+
+    <update id="markFailed">
+        update model_refresh_task
+        set status = 'FAILED',
+            total_comments = #{totalComments},
+            success_count = #{successCount},
+            fail_reason = #{failReason},
+            finish_time = #{finishTime}
+        where id = #{id}
+    </update>
+
+    <select id="findLatestSuccessGlobal" resultType="com.zxyang.pojo.ModelRefreshTask">
+        select
+            id,
+            user_id as userId,
+            batch_id as batchId,
+            trigger_source as triggerSource,
+            refresh_mode as refreshMode,
+            status,
+            total_comments as totalComments,
+            success_count as successCount,
+            fail_reason as failReason,
+            create_time as createTime,
+            start_time as startTime,
+            finish_time as finishTime
+        from model_refresh_task
+        where status = 'SUCCESS'
+          and finish_time is not null
+        order by finish_time desc, id desc
+        limit 1
+    </select>
+
+</mapper>

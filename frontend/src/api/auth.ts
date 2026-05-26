@@ -1,22 +1,21 @@
 import request from '@/utils/request'
 import type { AjaxResult } from '@/types'
 
-export interface LoginParams {
+export interface AuthParams {
   username: string
   password: string
 }
 
-export interface LoginResult {
+export interface AuthResult {
   token: string
   username: string
   userId: number
 }
 
 /**
- * 登录接口
- * 后端地址：POST /login
+ * Login endpoint.
  */
-export function login(data: LoginParams): Promise<AjaxResult<LoginResult>> {
+export function login(data: AuthParams): Promise<AjaxResult<AuthResult>> {
   return request({
     url: '/login',
     method: 'post',
@@ -24,3 +23,13 @@ export function login(data: LoginParams): Promise<AjaxResult<LoginResult>> {
   })
 }
 
+/**
+ * Register endpoint.
+ */
+export function register(data: AuthParams): Promise<AjaxResult<AuthResult>> {
+  return request({
+    url: '/register',
+    method: 'post',
+    data
+  })
+}

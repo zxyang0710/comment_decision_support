@@ -1,9 +1,14 @@
 package com.zxyang.service;
 
 import org.springframework.web.multipart.MultipartFile;
+import com.zxyang.pojo.AccountAdviceResponse;
 import com.zxyang.pojo.Comment;
+import com.zxyang.pojo.CommentFeedbackQueryParam;
+import com.zxyang.pojo.CommentFeedbackRecord;
+import com.zxyang.pojo.CommentFeedbackRequest;
 import com.zxyang.pojo.CommentQueryParam;
 import com.zxyang.pojo.PageResult;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -35,4 +40,16 @@ public interface CommentService {
      * 按价值排序查询当前用户的评论列表
      */
     PageResult<Comment> listByValue(CommentQueryParam param);
+
+    AccountAdviceResponse accountAdvice(Integer userId, Integer topK, boolean forceRefresh);
+
+    Map<String, Object> submitFeedback(Integer userId, CommentFeedbackRequest request);
+
+    PageResult<CommentFeedbackRecord> listFeedback(Integer userId, CommentFeedbackQueryParam param);
+
+    Map<String, Object> triggerFeedbackLearn(Integer userId, boolean force);
+
+    Map<String, Object> backfillKeywords(Integer userId, Integer batchSize);
+
+    Map<String, Object> rebuildKeywordTable(Integer userId, Integer limit);
 }

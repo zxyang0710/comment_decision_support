@@ -26,7 +26,7 @@ const weightError = ref('')
 
 const user = ref<UserVO | null>(null)
 
-const formProfile = ref({ username: '', avatar: '', gender: 0 })
+const formProfile = ref({ username: '', avatar: '', gender: 0 as 0 | 1 | 2 })
 const formPassword = ref({ oldPassword: '', newPassword: '' })
 
 type WeightConfig = {
@@ -61,6 +61,11 @@ watch(() => [weights.value.wEmotion, weights.value.wProduct, weights.value.wServ
   () => balanceLast(), { deep: true })
 
 const getUserId = () => { const s = localStorage.getItem('userId'); return s ? Number(s) : null }
+const normalizeGender = (v: unknown): 0 | 1 | 2 => {
+  const n = Number(v)
+  if (n === 1 || n === 2) return n
+  return 0
+}
 
 const loadWeights = () => {
   const raw = localStorage.getItem('valueWeights')
@@ -84,10 +89,11 @@ const loadProfile = async () => {
   loadingProfile.value = true
   try {
     const res = await getUserProfile(userId)
+    if (!res.data) throw new Error('empty profile data')
     user.value = res.data
-    formProfile.value.username = res.data.username
+    formProfile.value.username = res.data.username || ''
     formProfile.value.avatar = res.data.avatar || ''
-    formProfile.value.gender = res.data.gender
+    formProfile.value.gender = normalizeGender(res.data.gender)
   } catch (e: any) {
     profileError.value = '加载失败：' + (e.message || '网络异常')
   } finally {
@@ -122,7 +128,12 @@ const submitProfile = async () => {
   const userId = getUserId(); if (!userId) return
   savingProfile.value = true
   try {
-    await updateUserProfile({ userId, username: formProfile.value.username, avatar: formProfile.value.avatar, gender: formProfile.value.gender })
+    await updateUserProfile({
+      userId,
+      username: formProfile.value.username,
+      avatar: formProfile.value.avatar,
+      gender: normalizeGender(formProfile.value.gender)
+    })
     profileSuccess.value = '资料修改成功'
     localStorage.setItem('username', formProfile.value.username)
     await loadProfile()

@@ -3,18 +3,20 @@ package com.zxyang.service;
 import java.util.Map;
 
 import com.zxyang.pojo.LoginDTO;
+import com.zxyang.pojo.RegisterDTO;
 
 /**
- * 认证相关业务接口
+ * Authentication service.
  */
 public interface AuthService {
 
     /**
-     * 登录校验
-     *
-     * @param loginDTO 登录参数
-     * @return 登录成功返回包含 token、username 等信息的 Map；失败返回 null
+     * Validate login credentials.
      */
     Map<String, Object> login(LoginDTO loginDTO);
-}
 
+    /**
+     * Register a new user and return auth info.
+     */
+    Map<String, Object> register(RegisterDTO registerDTO);
+}

@@ -25,6 +25,9 @@ public class User {
     /** 性别 */
     private String gender;
 
+    /** 最近一次模型刷新时间 */
+    private LocalDateTime lastModelRefreshTime;
+
     /** 注册时间 */
     private LocalDateTime registerTime;
 }

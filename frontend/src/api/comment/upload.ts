@@ -1,4 +1,4 @@
-import request from '@/utils/request'
+﻿import request from '@/utils/request'
 import type { AjaxResult } from '@/types'
 import type {
   CommentVO,
@@ -6,11 +6,17 @@ import type {
   CommentUploadFileResult
 } from '@/types/api/comment'
 
-/** 单条文本预测（不入库） */
+/** 鍗曟潯鏂囨湰棰勬祴锛堜笉鍏ュ簱锛?*/
 export function predictCommentSingle(content: string): Promise<AjaxResult<{
   emotionLabel: number
   productLabel: number
   serviceLabel: number
+  keywords?: {
+    text: string
+    start: number
+    end: number
+    type: 'PRODUCT' | 'SERVICE' | string
+  }[]
 }>> {
   return request({
     url: '/comment/predict',
@@ -19,7 +25,7 @@ export function predictCommentSingle(content: string): Promise<AjaxResult<{
   })
 }
 
-/** 文件预测预览（不入库，返回带预测标签的 rows） */
+/** 鏂囦欢棰勬祴棰勮锛堜笉鍏ュ簱锛岃繑鍥炲甫棰勬祴鏍囩鐨?rows锛?*/
 export function predictCommentFile(
   file: File,
   userId: number
@@ -31,11 +37,11 @@ export function predictCommentFile(
     url: '/comment/predict/file',
     method: 'post',
     data: formData,
-    timeout: 300000 // 文件预测可能较慢，设置 5 分钟超时
+    timeout: 1800000 // 鏂囦欢棰勬祴鍙兘杈冩參锛岃缃?5 鍒嗛挓瓒呮椂
   })
 }
 
-/** 单条评论上传（带预测结果入库） */
+/** 鍗曟潯璇勮涓婁紶锛堝甫棰勬祴缁撴灉鍏ュ簱锛?*/
 export function uploadCommentSingle(
   data: CommentUploadSingleParams
 ): Promise<AjaxResult<void>> {
@@ -46,7 +52,7 @@ export function uploadCommentSingle(
   })
 }
 
-/** 批量上传评论（带预测结果入库） */
+/** 鎵归噺涓婁紶璇勮锛堝甫棰勬祴缁撴灉鍏ュ簱锛?*/
 export function uploadCommentBatch(
   userId: number,
   rows: CommentVO[]
@@ -57,3 +63,4 @@ export function uploadCommentBatch(
     data: { userId, rows }
   })
 }
+

@@ -13,6 +13,7 @@
             password,
             avatar,
             gender,
+            last_model_refresh_time as lastModelRefreshTime,
             register_time as registerTime
         from user
         where username = #{username}
@@ -28,11 +29,29 @@
             password,
             avatar,
             gender,
+            last_model_refresh_time as lastModelRefreshTime,
             register_time as registerTime
         from user
         where id = #{id}
         limit 1
     </select>
+
+    <insert id="insert"
+            parameterType="com.zxyang.pojo.User"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        insert into user (
+            username,
+            password,
+            avatar,
+            gender
+        ) values (
+            #{username},
+            #{password},
+            #{avatar},
+            coalesce(#{gender}, '0')
+        )
+    </insert>
 
     <update id="update" parameterType="com.zxyang.pojo.User">
         update user
@@ -43,6 +62,12 @@
             <if test="gender != null">gender = #{gender},</if>
         </set>
         where id = #{id}
+    </update>
+
+    <update id="updateLastModelRefreshTime">
+        update user
+        set last_model_refresh_time = #{refreshTime}
+        where id = #{userId}
     </update>
 
 </mapper>

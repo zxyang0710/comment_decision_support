@@ -1,10 +1,33 @@
 **/target/
 **/node_modules/
+**/dist/
+.run/
+**/__pycache__/
+**/*.pyc
+**/.vscode/
+backend/.m2/
+gcm-diagnose.log
+*.log
+*.pid
+*.lastUpdated
+.env
+.env.*
+!.env.example
+docs/
 
 # include BertModel code, but exclude heavy artifacts
 BertModel/model/**/*.bin
 BertModel/model/**/*.h5
 BertModel/model/**/*.msgpack
 BertModel/saved_model/**/*.pt
+BertModel/saved_model/**/*.bin
+BertModel/saved_model/**/*.safetensors
+BertModel/saved_model/**/checkpoint-*/
+BertModel/saved_model/**/checkpoint-*/**
+BertModel/saved_model/**/trainer_state.json
+BertModel/saved_model/**/training_args.bin
+BertModel/saved_model/**/rng_state.pth
+BertModel/saved_model/feedback_memory.json
 BertModel/**/__pycache__/
 BertModel/**/*.ipynb_checkpoints
+BertModel/experiments/

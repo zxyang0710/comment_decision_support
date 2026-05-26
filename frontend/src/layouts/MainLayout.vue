@@ -18,11 +18,12 @@ const userInfo = ref<UserVO | null>(null)
 
 const loadUser = async () => {
   const s = localStorage.getItem('userId')
-  if (s) {
-    try {
-      const res = await getUserProfile(Number(s))
-      userInfo.value = res.data // 修复了之前的错误写法
-    } catch { /* ignore */ }
+  if (!s) return
+  try {
+    const res = await getUserProfile(Number(s))
+    userInfo.value = res.data ?? null
+  } catch {
+    userInfo.value = null
   }
 }
 
@@ -37,9 +38,7 @@ const go = (path: string) => {
   }
 }
 
-onMounted(() => {
-  loadUser()
-})
+onMounted(loadUser)
 </script>
 
 <template>
@@ -59,7 +58,7 @@ onMounted(() => {
             {{ item.label }}
           </button>
         </nav>
-        
+
         <div class="user-info" @click="go('/settings')">
           <div class="avatar-circle">
             <img v-if="userInfo?.avatar" :src="userInfo.avatar" alt="avatar" />
@@ -94,7 +93,7 @@ onMounted(() => {
 }
 
 .topbar-inner {
-  max-width: 1440px; /* 进一步调大，适应整块界面 */
+  max-width: 1440px;
   margin: 0 auto;
   padding: 8px 32px;
   display: flex;
@@ -185,7 +184,7 @@ onMounted(() => {
 }
 
 .container {
-  max-width: 1440px; /* 同步调大 */
+  max-width: 1440px;
   margin: 0 auto;
   padding: 0 32px;
 }

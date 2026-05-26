@@ -78,7 +78,7 @@
         </where>
     </select>
 
-    <insert id="insert" parameterType="com.zxyang.pojo.Comment">
+    <insert id="insert" parameterType="com.zxyang.pojo.Comment" useGeneratedKeys="true" keyProperty="id">
         insert into comment (
             user_id,
             content,
@@ -128,6 +128,274 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">
             #{id}
         </foreach>
+    </delete>
+
+    <select id="statsByUserId" resultType="com.zxyang.pojo.CommentStats">
+        select
+            count(1) as totalCount,
+            ifnull(sum(case when emotion_label = 0 then 1 else 0 end), 0) as positiveCount,
+            ifnull(sum(case when emotion_label = 1 then 1 else 0 end), 0) as neutralCount,
+            ifnull(sum(case when emotion_label = 2 then 1 else 0 end), 0) as negativeCount,
+            ifnull(sum(case when product_label = 1 then 1 else 0 end), 0) as productSuggestCount,
+            ifnull(sum(case when service_label = 1 then 1 else 0 end), 0) as serviceSuggestCount
+        from comment
+        where user_id = #{userId}
+    </select>
+
+    <select id="findLatestLearnedTime" resultType="java.lang.String">
+        select date_format(max(learned_time), '%Y-%m-%d %H:%i:%s')
+        from comment_feedback
+        where status = 'LEARNED'
+    </select>
+
+    <select id="listByUserId" resultType="com.zxyang.pojo.Comment">
+        select
+            id,
+            user_id as userId,
+            content,
+            emotion_label as emotionLabel,
+            product_label as productLabel,
+            service_label as serviceLabel,
+            like_count as likeCount,
+            publish_time as publishTime
+        from comment
+        where user_id = #{userId}
+    </select>
+
+    <select id="listAllComments" resultType="com.zxyang.pojo.Comment">
+        select
+            id,
+            user_id as userId,
+            content,
+            emotion_label as emotionLabel,
+            product_label as productLabel,
+            service_label as serviceLabel,
+            like_count as likeCount,
+            publish_time as publishTime
+        from comment
+        order by id asc
+    </select>
+
+    <select id="getByIdAndUserId" resultType="com.zxyang.pojo.Comment">
+        select
+            id,
+            user_id as userId,
+            content,
+            emotion_label as emotionLabel,
+            product_label as productLabel,
+            service_label as serviceLabel,
+            like_count as likeCount,
+            publish_time as publishTime
+        from comment
+        where id = #{id}
+          and user_id = #{userId}
+        limit 1
+    </select>
+
+    <update id="updateLabelsById" parameterType="com.zxyang.pojo.Comment">
+        update comment
+        <set>
+            <if test="emotionLabel != null">
+                emotion_label = #{emotionLabel},
+            </if>
+            <if test="productLabel != null">
+                product_label = #{productLabel},
+            </if>
+            <if test="serviceLabel != null">
+                service_label = #{serviceLabel},
+            </if>
+        </set>
+        where id = #{id}
+    </update>
+
+    <insert id="insertFeedback" parameterType="com.zxyang.pojo.CommentFeedbackRecord" useGeneratedKeys="true" keyProperty="id">
+        insert into comment_feedback (
+            comment_id,
+            user_id,
+            emotion_label,
+            product_label,
+            service_label,
+            keywords_json,
+            reason,
+            status
+        ) values (
+            #{commentId},
+            #{userId},
+            #{emotionLabel},
+            #{productLabel},
+            #{serviceLabel},
+            #{keywordsJson},
+            #{reason},
+            #{status}
+        )
+    </insert>
+
+    <select id="listFeedbackByUser"
+            parameterType="com.zxyang.pojo.CommentFeedbackQueryParam"
+            resultType="com.zxyang.pojo.CommentFeedbackRecord">
+        select
+            f.id,
+            f.comment_id as commentId,
+            f.user_id as userId,
+            f.emotion_label as emotionLabel,
+            f.product_label as productLabel,
+            f.service_label as serviceLabel,
+            f.keywords_json as keywordsJson,
+            f.reason,
+            f.status,
+            f.batch_id as batchId,
+            f.create_time as createTime,
+            f.learned_time as learnedTime,
+            c.content
+        from comment_feedback f
+        left join comment c on c.id = f.comment_id
+        where f.user_id = #{userId}
+        <if test="commentId != null">
+            and f.comment_id = #{commentId}
+        </if>
+        order by f.id desc
+    </select>
+
+    <select id="listPendingFeedbackWithComment" resultType="com.zxyang.pojo.CommentFeedbackRecord">
+        select
+            f.id,
+            f.comment_id as commentId,
+            f.user_id as userId,
+            f.emotion_label as emotionLabel,
+            f.product_label as productLabel,
+            f.service_label as serviceLabel,
+            f.keywords_json as keywordsJson,
+            f.reason,
+            f.status,
+            c.content,
+            c.emotion_label as commentEmotionLabel,
+            c.product_label as commentProductLabel,
+            c.service_label as commentServiceLabel
+        from comment_feedback f
+        inner join comment c on c.id = f.comment_id
+        where f.user_id = #{userId}
+          and f.status = 'PENDING'
+        order by f.id asc
+    </select>
+
+    <select id="listLearnedFeedbackWithComment" resultType="com.zxyang.pojo.CommentFeedbackRecord">
+        select
+            f.id,
+            f.comment_id as commentId,
+            f.user_id as userId,
+            f.emotion_label as emotionLabel,
+            f.product_label as productLabel,
+            f.service_label as serviceLabel,
+            f.keywords_json as keywordsJson,
+            f.reason,
+            f.status,
+            f.batch_id as batchId,
+            f.create_time as createTime,
+            f.learned_time as learnedTime,
+            c.content,
+            c.emotion_label as commentEmotionLabel,
+            c.product_label as commentProductLabel,
+            c.service_label as commentServiceLabel
+        from comment_feedback f
+        inner join comment c on c.id = f.comment_id
+        where f.status = 'LEARNED'
+        order by f.learned_time desc, f.id desc
+    </select>
+
+    <select id="countPendingFeedback" resultType="java.lang.Integer">
+        select count(1)
+        from comment_feedback
+        where user_id = #{userId}
+          and status = 'PENDING'
+    </select>
+
+    <select id="countMissingKeywords" resultType="java.lang.Integer">
+        select count(1)
+        from comment c
+        left join (
+            select distinct comment_id
+            from comment_keyword
+        ) ck on ck.comment_id = c.id
+        where ck.comment_id is null
+        <if test="userId != null">
+            and c.user_id = #{userId}
+        </if>
+    </select>
+
+    <select id="listMissingKeywords" resultType="com.zxyang.pojo.Comment">
+        select
+            c.id,
+            c.user_id as userId,
+            c.content
+        from comment c
+        left join (
+            select distinct comment_id
+            from comment_keyword
+        ) ck on ck.comment_id = c.id
+        where ck.comment_id is null
+        <if test="userId != null">
+            and c.user_id = #{userId}
+        </if>
+        order by c.id asc
+        limit #{limit}
+    </select>
+
+    <update id="markFeedbackLearned">
+        update comment_feedback
+        set status = 'LEARNED',
+            batch_id = #{batchId},
+            learned_time = now()
+        where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <select id="getAdviceCache" resultType="com.zxyang.pojo.AdviceCacheRecord">
+        select
+            id,
+            user_id as userId,
+            top_k as topK,
+            advice_json as adviceJson,
+            model_name as modelName,
+            suggestion_source as suggestionSource,
+            updated_at as updatedAt
+        from comment_advice_cache
+        where user_id = #{userId}
+          and top_k = #{topK}
+        limit 1
+    </select>
+
+    <insert id="upsertAdviceCache">
+        insert into comment_advice_cache (
+            user_id,
+            top_k,
+            advice_json,
+            model_name,
+            suggestion_source,
+            updated_at
+        ) values (
+            #{userId},
+            #{topK},
+            #{adviceJson},
+            #{modelName},
+            #{suggestionSource},
+            now()
+        )
+        on duplicate key update
+            advice_json = values(advice_json),
+            model_name = values(model_name),
+            suggestion_source = values(suggestion_source),
+            updated_at = values(updated_at)
+    </insert>
+
+    <delete id="deleteAdviceCacheByUserId">
+        delete from comment_advice_cache
+        where user_id = #{userId}
+    </delete>
+
+    <delete id="deleteAllAdviceCache">
+        delete from comment_advice_cache
     </delete>
 
 </mapper>

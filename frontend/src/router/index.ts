@@ -7,8 +7,6 @@ const Home = () => import('@/views/Home.vue')
 const CommentList = () => import('@/views/CommentList.vue')
 const CommentUpload = () => import('@/views/CommentUpload.vue')
 const Settings = () => import('@/views/Settings.vue')
-
-// 预留页面：综合建议
 const Insights = () => import('@/views/Insights.vue')
 
 const router = createRouter({

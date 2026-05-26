@@ -1,22 +1,47 @@
-spring:
+﻿spring:
   application:
     name: comment_decision_support
-  #配置数据库的连接信息
   datasource:
-    url: jdbc:mysql://localhost:3306/comment_decision_support
+    url: ${DB_URL:jdbc:mysql://__DB_HOST__:3306/__DB_NAME__}
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: root
-    password: 123456
+    username: ${DB_USERNAME:__DB_USERNAME__}
+    password: ${DB_PASSWORD:__DB_PASSWORD__}
 
-#Mybatis的相关配置
 mybatis:
   configuration:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
-    #开启驼峰命名映射开关
     map-underscore-to-camel-case: true
 
 aliyun:
   oss:
-    endpoint: http://oss-cn-beijing.aliyuncs.com
-    bucketName: comment-decision-support
-    region: cn-beijing
+    endpoint: ${ALIYUN_OSS_ENDPOINT:__ALIYUN_OSS_ENDPOINT__}
+    bucketName: ${ALIYUN_OSS_BUCKET:__ALIYUN_OSS_BUCKET__}
+    region: ${ALIYUN_OSS_REGION:__ALIYUN_OSS_REGION__}
+
+app:
+  llm:
+    local:
+      enabled: ${LOCAL_LLM_ENABLED:true}
+      base-url: ${LOCAL_LLM_BASE_URL:__LOCAL_LLM_BASE_URL__}
+      embedding-url: ${LOCAL_LLM_EMBEDDING_URL:__LOCAL_LLM_EMBEDDING_URL__}
+      api-key: ${LOCAL_LLM_API_KEY:__LOCAL_LLM_API_KEY__}
+      model: ${LOCAL_LLM_MODEL:__LOCAL_LLM_MODEL__}
+      embedding-model: ${LOCAL_LLM_EMBEDDING_MODEL:}
+    gpt:
+      enabled: ${GPT_LLM_ENABLED:true}
+      base-url: ${GPT_LLM_BASE_URL:__GPT_LLM_BASE_URL__}
+      embedding-url: ${GPT_LLM_EMBEDDING_URL:__GPT_LLM_EMBEDDING_URL__}
+      api-key: ${GPT_LLM_API_KEY:${LLM_API_KEY:__GPT_LLM_API_KEY__}}
+      model: ${GPT_LLM_MODEL:${LLM_MODEL:__GPT_LLM_MODEL__}}
+      embedding-model: ${GPT_LLM_EMBEDDING_MODEL:${LLM_EMBEDDING_MODEL:}}
+    insight:
+      provider: ${INSIGHT_LLM_PROVIDER:gpt}
+      allow-fallback: ${INSIGHT_LLM_ALLOW_FALLBACK:true}
+    local-predict-url: ${LOCAL_PREDICT_URL:http://127.0.0.1:5000/predict}
+    timeout-ms: 60000
+  feedback:
+    learn-threshold: 1
+    async-refresh-enabled: true
+    refresh-immediately: false
+  advice:
+    cache-ttl-minutes: 360

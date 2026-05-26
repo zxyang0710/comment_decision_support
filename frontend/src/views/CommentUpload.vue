@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { CommentVO, CommentUploadSingleParams } from '@/types/api/comment'
+import type { CommentVO, CommentUploadSingleParams, KeywordSpan } from '@/types/api/comment'
 import {
   predictCommentSingle,
   predictCommentFile,
@@ -24,10 +24,17 @@ const content = ref('')
 const likeCount = ref<number>(0)
 const publishTime = ref('')
 
-const predictedSingle = ref<{ emotionLabel: number; productLabel: number; serviceLabel: number } | null>(null)
+const predictedSingle = ref<{
+  emotionLabel: number
+  productLabel: number
+  serviceLabel: number
+  keywords?: KeywordSpan[]
+} | null>(null)
 
 const fileRef = ref<File | null>(null)
 const previewRows = ref<CommentVO[]>([])
+const previewPageNum = ref(1)
+const previewPageSize = ref(10)
 
 // 当前激活的 tab
 const activeTab = ref<'single' | 'batch'>('single')
@@ -88,6 +95,7 @@ const submitSingle = async () => {
     emotionLabel: predictedSingle.value.emotionLabel,
     productLabel: predictedSingle.value.productLabel,
     serviceLabel: predictedSingle.value.serviceLabel,
+    keywords: predictedSingle.value.keywords || [],
     likeCount: Number(likeCount.value) || 0,
     publishTime: finalPublishTime
   }
@@ -110,6 +118,7 @@ const onFileChange = (evt: Event) => {
   const input = evt.target as HTMLInputElement
   fileRef.value = input.files?.[0] ?? null
   previewRows.value = []
+  previewPageNum.value = 1
   clearMessages()
 }
 
@@ -121,7 +130,8 @@ const predictFile = async () => {
   predictingFile.value = true
   try {
     const res = await predictCommentFile(fileRef.value, userId)
-    previewRows.value = res.data || []
+    previewRows.value = normalizePreviewRows((res.data || []) as any[])
+    previewPageNum.value = 1
     successMsg.value = `预测完成，共 ${previewRows.value.length} 条，请确认后提交`
   } catch (e: any) {
     errorMsg.value = e?.message || '文件预测失败'
@@ -142,6 +152,7 @@ const submitBatch = async () => {
     await uploadCommentBatch(userId, previewRows.value)
     successMsg.value = `提交成功，共导入 ${previewRows.value.length} 条`
     previewRows.value = []
+    previewPageNum.value = 1
     fileRef.value = null
   } catch (e: any) {
     errorMsg.value = e?.message || '批量提交失败'
@@ -164,6 +175,103 @@ const serviceMap: Record<number, { label: string; color: string }> = {
   0: { label: '无建议', color: '#94a3b8' },
   1: { label: '有建议', color: '#a066f5' },
 }
+
+
+type HighlightPiece = {
+  text: string
+  cls: '' | 'kw-product' | 'kw-service'
+}
+
+const normalizeKeywords = (keywords?: KeywordSpan[]) => {
+  if (!keywords?.length) return [] as KeywordSpan[]
+  return keywords
+    .filter(k => k && typeof k.start === 'number' && typeof k.end === 'number' && k.end > k.start)
+    .map(k => ({ ...k, type: String(k.type || '').toUpperCase() }))
+    .filter(k => k.type === 'PRODUCT' || k.type === 'SERVICE')
+    .sort((a, b) => a.start - b.start || b.end - a.end)
+}
+
+const normalizePreviewRows = (rows: any[]): CommentVO[] => {
+  if (!Array.isArray(rows)) return []
+  const toNumOrUndef = (v: any): number | undefined => {
+    if (v === null || v === undefined || v === '') return undefined
+    const n = Number(v)
+    return Number.isNaN(n) ? undefined : n
+  }
+  return rows.map((r: any) => {
+    const content = r?.content ?? r?.text ?? r?.commentContent ?? ''
+    const emotionLabel = toNumOrUndef(r?.emotionLabel ?? r?.emotion_label ?? r?.emotion)
+    const productLabel = toNumOrUndef(r?.productLabel ?? r?.product_label ?? r?.product)
+    const serviceLabel = toNumOrUndef(r?.serviceLabel ?? r?.service_label ?? r?.service)
+    const likeCount = toNumOrUndef(r?.likeCount ?? r?.like_count)
+    const publishTime = String(r?.publishTime ?? r?.publish_time ?? '')
+    const keywords = (r?.keywords || []) as KeywordSpan[]
+
+    return {
+      id: Number(r?.id ?? 0),
+      userId: Number(r?.userId ?? r?.user_id ?? 0),
+      content,
+      emotionLabel,
+      productLabel,
+      serviceLabel,
+      likeCount: likeCount ?? 0,
+      publishTime: publishTime || '',
+      keywords
+    }
+  })
+}
+
+const buildHighlightPieces = (raw: string, keywords?: KeywordSpan[]): HighlightPiece[] => {
+  const content = raw || ''
+  const spans = normalizeKeywords(keywords)
+  if (!spans.length) return [{ text: content, cls: '' }]
+
+  const pieces: HighlightPiece[] = []
+  let cursor = 0
+  for (const span of spans) {
+    if (span.start < cursor || span.start >= content.length) continue
+    const end = Math.min(span.end, content.length)
+    if (cursor < span.start) {
+      pieces.push({ text: content.slice(cursor, span.start), cls: '' })
+    }
+    pieces.push({
+      text: content.slice(span.start, end),
+      cls: span.type === 'PRODUCT' ? 'kw-product' : 'kw-service'
+    })
+    cursor = end
+  }
+  if (cursor < content.length) {
+    pieces.push({ text: content.slice(cursor), cls: '' })
+  }
+  return pieces.length ? pieces : [{ text: content, cls: '' }]
+}
+
+const singlePieces = computed(() =>
+  buildHighlightPieces(content.value, predictedSingle.value?.keywords)
+)
+const hasSingleHighlight = computed(() => singlePieces.value.some(p => p.cls !== ''))
+
+const batchPieces = (row: CommentVO) =>
+  buildHighlightPieces(row.content || '', row.keywords)
+
+
+const previewTotalPages = computed(() =>
+  Math.max(1, Math.ceil(previewRows.value.length / previewPageSize.value))
+)
+
+const previewPageRows = computed(() => {
+  const start = (previewPageNum.value - 1) * previewPageSize.value
+  return previewRows.value.slice(start, start + previewPageSize.value)
+})
+
+const goPreviewPage = (page: number) => {
+  if (!Number.isFinite(page)) return
+  let p = Math.floor(page)
+  if (p < 1) p = 1
+  if (p > previewTotalPages.value) p = previewTotalPages.value
+  previewPageNum.value = p
+}
+
 </script>
 
 <template>
@@ -303,6 +411,18 @@ const serviceMap: Record<number, { label: string; color: string }> = {
                 </span>
               </div>
             </div>
+            <div class="keyword-preview">
+              <div class="keyword-preview-title">关键词高亮预览</div>
+              <div class="keyword-preview-content">
+                <template v-for="(part, idx) in singlePieces" :key="`single-${idx}`">
+                  <span :class="part.cls">{{ part.text }}</span>
+                </template>
+              </div>
+              <div v-if="!hasSingleHighlight" class="keyword-empty-tip">
+                未识别到关键词（可继续提交，后续可优化标注数据与模型）
+              </div>
+            </div>
+
           </div>
         </transition>
 
@@ -383,32 +503,57 @@ const serviceMap: Record<number, { label: string; color: string }> = {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(row, idx) in previewRows" :key="idx">
-                    <td class="td-idx">{{ idx + 1 }}</td>
-                    <td class="td-content">{{ row.content }}</td>
-                    <td>
-                      <span
-                        class="label-tag"
-                        :style="{ background: emotionMap[row.emotionLabel!]?.color + '18', color: emotionMap[row.emotionLabel!]?.color }"
-                      >{{ emotionMap[row.emotionLabel!]?.label ?? row.emotionLabel }}</span>
+                  <tr v-for="(row, idx) in previewPageRows" :key="idx">
+                    <td class="td-idx">{{ (previewPageNum - 1) * previewPageSize + idx + 1 }}</td>
+                    <td class="td-content">
+                      <template v-for="(part, pidx) in batchPieces(row)" :key="`${idx}-${pidx}`">
+                        <span :class="part.cls">{{ part.text }}</span>
+                      </template>
                     </td>
                     <td>
                       <span
                         class="label-tag"
-                        :style="{ background: productMap[row.productLabel!]?.color + '18', color: productMap[row.productLabel!]?.color }"
-                      >{{ productMap[row.productLabel!]?.label ?? row.productLabel }}</span>
+                        :style="row.emotionLabel == null
+                          ? { background: '#f3f4f6', color: '#94a3b8' }
+                          : { background: emotionMap[row.emotionLabel]?.color + '18', color: emotionMap[row.emotionLabel]?.color }"
+                      >{{ row.emotionLabel == null ? '-' : (emotionMap[row.emotionLabel]?.label ?? row.emotionLabel) }}</span>
                     </td>
                     <td>
                       <span
                         class="label-tag"
-                        :style="{ background: serviceMap[row.serviceLabel!]?.color + '18', color: serviceMap[row.serviceLabel!]?.color }"
-                      >{{ serviceMap[row.serviceLabel!]?.label ?? row.serviceLabel }}</span>
+                        :style="row.productLabel == null
+                          ? { background: '#f3f4f6', color: '#94a3b8' }
+                          : { background: productMap[row.productLabel]?.color + '18', color: productMap[row.productLabel]?.color }"
+                      >{{ row.productLabel == null ? '-' : (productMap[row.productLabel]?.label ?? row.productLabel) }}</span>
+                    </td>
+                    <td>
+                      <span
+                        class="label-tag"
+                        :style="row.serviceLabel == null
+                          ? { background: '#f3f4f6', color: '#94a3b8' }
+                          : { background: serviceMap[row.serviceLabel]?.color + '18', color: serviceMap[row.serviceLabel]?.color }"
+                      >{{ row.serviceLabel == null ? '-' : (serviceMap[row.serviceLabel]?.label ?? row.serviceLabel) }}</span>
                     </td>
                     <td>{{ row.likeCount }}</td>
                     <td>{{ row.publishTime }}</td>
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="preview-pager">
+              <div class="preview-pager-left">
+                <span>Page {{ previewPageNum }} / {{ previewTotalPages }}</span>
+                <span>Total {{ previewRows.length }}</span>
+              </div>
+              <div class="preview-pager-right">
+                <select v-model.number="previewPageSize" class="page-size-sel" @change="goPreviewPage(1)">
+                  <option :value="10">10 / page</option>
+                  <option :value="20">20 / page</option>
+                  <option :value="50">50 / page</option>
+                </select>
+                <button class="p-btn" :disabled="previewPageNum <= 1" @click="goPreviewPage(previewPageNum - 1)">Prev</button>
+                <button class="p-btn" :disabled="previewPageNum >= previewTotalPages" @click="goPreviewPage(previewPageNum + 1)">Next</button>
+              </div>
             </div>
           </div>
         </transition>
@@ -669,6 +814,38 @@ const serviceMap: Record<number, { label: string; color: string }> = {
   font-size: 0.78rem;
   font-weight: 600;
 }
+.keyword-preview {
+  margin-top: 0.9rem;
+  border-top: 1px dashed #dbeafe;
+  padding-top: 0.75rem;
+}
+.keyword-preview-title {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-bottom: 0.35rem;
+}
+.keyword-preview-content {
+  line-height: 1.65;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+.keyword-empty-tip {
+  margin-top: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.kw-product {
+  background: rgba(59, 130, 246, 0.18);
+  color: #1d4ed8;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+.kw-service {
+  background: rgba(147, 51, 234, 0.18);
+  color: #7e22ce;
+  border-radius: 4px;
+  padding: 0 2px;
+}
 
 /* ── 提示框 ── */
 .hint-box {
@@ -804,4 +981,53 @@ code {
 /* ── slide-up 动画 ── */
 .slide-up-enter-active, .slide-up-leave-active { transition: all 0.22s ease; }
 .slide-up-enter-from, .slide-up-leave-to { opacity: 0; transform: translateY(8px); }
+
+
+.preview-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border-top: 1px solid var(--border);
+  background: #fbfcff;
+  flex-wrap: wrap;
+}
+.preview-pager-left {
+  display: flex;
+  gap: 0.7rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.preview-pager-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.page-size-sel {
+  padding: 0.28rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: #fff;
+}
+.p-btn {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-secondary);
+  border-radius: 7px;
+  font-size: 0.78rem;
+  padding: 0.26rem 0.62rem;
+  cursor: pointer;
+}
+.p-btn:hover:not(:disabled) {
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+.p-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 </style>

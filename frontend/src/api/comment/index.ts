@@ -1,13 +1,14 @@
-import request from '@/utils/request'
+﻿import request from '@/utils/request'
 import type { AjaxResult, PageDomain } from '@/types'
 import type {
   CommentVO,
   CommentQueryParams,
+  CommentStatsResult,
+  AccountAdviceResult,
   CommentFeedbackParams,
   FeedbackVO
 } from '@/types/api/comment'
 
-/** 评论分页列表（默认排序），返回 data: { total, rows } */
 export function listComment(
   query: CommentQueryParams & PageDomain
 ): Promise<AjaxResult<{ total: number; rows: CommentVO[] }>> {
@@ -18,7 +19,6 @@ export function listComment(
   })
 }
 
-/** 评论分页列表（按价值计算后排序），返回 data: { total, rows } */
 export function listCommentByValue(
   query: CommentQueryParams & PageDomain
 ): Promise<AjaxResult<{ total: number; rows: CommentVO[] }>> {
@@ -29,7 +29,6 @@ export function listCommentByValue(
   })
 }
 
-/** 批量删除评论（仅删除当前 userId 的评论） */
 export function batchDeleteComment(params: {
   userId: number
   ids: number[]
@@ -41,7 +40,27 @@ export function batchDeleteComment(params: {
   })
 }
 
-/** 评论详情（含关键词、关键句） */
+export function getCommentStats(params: {
+  userId: number
+}): Promise<AjaxResult<CommentStatsResult>> {
+  return request({
+    url: '/comment/stats',
+    method: 'get',
+    params
+  })
+}
+
+export function getAccountAdvice(params: {
+  userId: number
+  forceRefresh?: boolean
+}): Promise<AjaxResult<AccountAdviceResult>> {
+  return request({
+    url: '/comment/account-advice',
+    method: 'get',
+    params
+  })
+}
+
 export function getComment(id: number): Promise<AjaxResult<CommentVO>> {
   return request({
     url: '/comment/' + id,
@@ -49,7 +68,6 @@ export function getComment(id: number): Promise<AjaxResult<CommentVO>> {
   })
 }
 
-/** 修改评论 */
 export function updateComment(
   data: Partial<CommentVO> & { id: number }
 ): Promise<AjaxResult> {
@@ -60,7 +78,6 @@ export function updateComment(
   })
 }
 
-/** 删除评论 */
 export function delComment(id: number): Promise<AjaxResult> {
   return request({
     url: '/comment/' + id,
@@ -68,19 +85,33 @@ export function delComment(id: number): Promise<AjaxResult> {
   })
 }
 
-/** 提交反馈（用户纠正标签） */
 export function submitFeedback(
   data: CommentFeedbackParams
-): Promise<AjaxResult<{ feedbackId?: number; pendingCount?: number }>> {
+): Promise<AjaxResult<{
+  feedbackId?: number
+  pendingCount?: number
+  threshold?: number
+  status?: string
+  learnTriggered?: boolean
+  batchId?: string
+}>> {
   return request({
     url: '/comment/feedback',
     method: 'post',
-    data
+    params: { userId: data.userId },
+    data: {
+      commentId: data.commentId,
+      emotionLabel: data.emotionLabel,
+      productLabel: data.productLabel,
+      serviceLabel: data.serviceLabel,
+      keywords: data.keywords,
+      reason: data.reason
+    }
   })
 }
 
-/** 反馈列表（可选） */
 export function listFeedback(params: {
+  userId: number
   pageNum?: number
   pageSize?: number
   commentId?: number
@@ -92,13 +123,14 @@ export function listFeedback(params: {
   })
 }
 
-/** 触发反馈学习（每100条一次，可选接口） */
 export function triggerFeedbackLearn(
+  userId: number,
   force?: boolean
 ): Promise<AjaxResult<{ status?: string; batchId?: string }>> {
   return request({
     url: '/comment/feedback/triggerLearn',
     method: 'post',
+    params: { userId },
     data: force ? { force: true } : {}
   })
 }

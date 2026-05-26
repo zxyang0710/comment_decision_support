@@ -1,36 +1,41 @@
 package com.zxyang.pojo;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import lombok.Data;
 
 /**
- * 评论实体
- * 对应表：comment
+ * Comment entity (table: comment)
  */
 @Data
 public class Comment {
 
     private Integer id;
 
-    /** 发表该评论的用户 ID */
+    /** User ID of the publisher */
     private Integer userId;
 
-    /** 评论内容 */
+    /** Comment content */
     private String content;
 
-    /** 情感标签 */
+    /** Emotion label */
     private Integer emotionLabel;
 
-    /** 产品标签 */
+    /** Product suggestion label */
     private Integer productLabel;
 
-    /** 服务标签 */
+    /** Service suggestion label */
     private Integer serviceLabel;
 
-    /** 点赞数 */
+    /** Like count */
     private Integer likeCount;
 
-    /** 发布时间 */
+    /** Publish date */
     private LocalDate publishTime;
+
+    /**
+     * Parsed keyword spans for frontend highlighting.
+     */
+    private List<KeywordSpan> keywords;
 }
