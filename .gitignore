@@ -15,10 +15,11 @@ gcm-diagnose.log
 !.env.example
 docs/
 
-# include BertModel code, but exclude heavy artifacts
+# include BertModel code, but exclude generated model artifacts
 BertModel/model/**/*.bin
 BertModel/model/**/*.h5
 BertModel/model/**/*.msgpack
+BertModel/saved_model/
 BertModel/saved_model/**/*.pt
 BertModel/saved_model/**/*.bin
 BertModel/saved_model/**/*.safetensors
